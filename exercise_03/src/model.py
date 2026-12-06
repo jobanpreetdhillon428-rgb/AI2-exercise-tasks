@@ -39,18 +39,41 @@ class PlantCNN(nn.Module):
         #   padding=1 with kernel_size=3 keeps spatial dimensions unchanged
         #   before pooling. Each MaxPool2d(2) halves the dimensions.
         #   BatchNorm2d takes the number of channels as its argument.
-        self.features = None
+        self.features = nn.Sequential(
+            # ---- Block 1: 3 → 32 ----
+            nn.Conv2d(3, 32, kernel_size=3, padding=1),  # looks for simple patterns (edges). 3 in = red, green, blue. 32 out = 32 different pattern detectors
+            nn.BatchNorm2d(32),                          # keeps the numbers in a nice range (32 = number of channels from the line above)
+            nn.ReLU(),                                   # switches off negative numbers, so the model can learn complex things
+            nn.MaxPool2d(2),                             # shrinks the image to half the size, keeping the strongest signals
+
+            # ---- Block 2: 32 → 64 ----
+            nn.Conv2d(32, 64, kernel_size=3, padding=1), # now finds bigger patterns (parts like spots). Input is 32 because block 1 gave 32
+            nn.BatchNorm2d(64),
+            nn.ReLU(),
+            nn.MaxPool2d(2),
+
+            # ---- Block 3: 64 → 128 ----
+            nn.Conv2d(64, 128, kernel_size=3, padding=1),# finds even more detailed patterns (disease-specific)
+            nn.BatchNorm2d(128),
+            nn.ReLU(),
+            nn.MaxPool2d(2),
+        )
 
         # TODO: Define self.pool as nn.AdaptiveAvgPool2d(1).
         #   This reduces any spatial size to 1×1, so the classifier
         #   always receives 128 features regardless of input image size.
-        self.pool = None
+        self.pool = nn.AdaptiveAvgPool2d(1)
 
         # TODO: Define self.classifier as nn.Sequential:
         #   Linear(128, 64) → ReLU → Dropout(dropout) → Linear(64, num_classes)
         #
         #   The input is 128 because self.pool outputs 128 channels × 1 × 1.
-        self.classifier = None
+        self.classifier = nn.Sequential(
+            nn.Linear(128, 64),            # 128 numbers in, 64 out: combines the features
+            nn.ReLU(),                     # same switch as before
+            nn.Dropout(dropout),           # randomly turns off some neurons during training, so the model doesn't memorize
+            nn.Linear(64, num_classes),    # 64 in, one score per disease out
+        )
 
     def forward(self, x):
         """
@@ -66,8 +89,11 @@ class PlantCNN(nn.Module):
         #
         #   The flatten step converts (B, 128, 1, 1) → (B, 128).
         #   Use x.view(x.size(0), -1) to flatten while keeping batch dim.
-        pass
-
+        x = self.features(x)           # run the photo through the 3 blocks
+        x = self.pool(x)               # squash to 128 numbers (shape: batch, 128, 1, 1)
+        x = x.view(x.size(0), -1)      # flatten to (batch, 128). Keeps the batch size, merges the rest
+        x = self.classifier(x)         # turn into one score per disease
+        return x                       # these scores are called "logits"
 
 def count_parameters(model):
     """Count total trainable parameters in a model."""

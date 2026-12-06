@@ -50,18 +50,38 @@ class PlantWildDataset(Dataset):
         #           integer index: {"apple_scab": 0, "tomato_blight": 1, ...}
         #           The indices follow the sorted order from Step 1.
         #           Store as self.class_to_idx.
-        self.class_to_idx = None
-        #
+        
         #   Step 2: Build a list of (file_path, label) tuples.
         #           For each class folder, loop over its files. For each file,
         #           store the full path and the integer label from Step 1.
         #           Store as self.samples.
-        self.samples = None
+                # Step 1: give each class a number
         
+        # enumerate gives 0, 1, 2... for each name in the sorted list,
+        # so the first class gets 0, the second gets 1, etc.
+
+        # Step 2: make a list of (photo path, class number)
+                # Step 1: give each class a number
+        self.class_to_idx = {
+            class_name: index                          # e.g. "apple_scab": 0
+            for index, class_name in enumerate(self.classes)
+        }
+        # enumerate gives 0, 1, 2... for each name in the sorted list,
+        # so the first class gets 0, the second gets 1, etc.
+
+        # Step 2: make a list of (photo path, class number)
+        self.samples = []                              # start with an empty list
+        for class_name in self.classes:                # go through each class folder
+            class_folder = os.path.join(root_dir, class_name)   # e.g. data/plantwild/train/apple_scab
+            label = self.class_to_idx[class_name]      # the number for this class
+            for file_name in os.listdir(class_folder): # go through each photo in the folder
+                file_path = os.path.join(class_folder, file_name)  # full path of the photo
+                if os.path.isfile(file_path):          # only keep real files
+                    self.samples.append((file_path, label))  # add to the list
 
     def __len__(self):
         # TODO: Return the total number of samples.
-        pass
+                return len(self.samples)    # how many photos there are in total
 
     def __getitem__(self, idx):
         """
@@ -81,8 +101,11 @@ class PlantWildDataset(Dataset):
         #           to RGB ensures a consistent 3-channel input.
         #   Step 3: Apply self.transform if it is not None.
         #   Step 4: Return (image, label).
-        pass
-
+        file_path, label = self.samples[idx]       # Step 1: pick photo number idx from the list
+        image = Image.open(file_path).convert("RGB")  # Step 2: open the photo, force 3 colour channels
+        if self.transform is not None:             # Step 3: if we have a transform pipeline...
+            image = self.transform(image)          #         ...apply it (from transforms.py)
+        return image, label                        # Step 4: give back the photo and its number
 
 # ===========================================================================
 # Verification
